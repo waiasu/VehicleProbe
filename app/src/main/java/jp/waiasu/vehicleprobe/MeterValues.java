@@ -5,6 +5,8 @@ import java.util.Locale;
 /** Read-only, fresh sample for the fixed meter layout. Same conversions as the main monitor. */
 final class MeterValues {
     static final double RPM_MAX=10000.0,TPS_MAX=100.0;
+    // Provisional XMAX redline for display only; not an ECU limit.
+    static final double RPM_REDLINE=8400.0;
     static final MeterValues EMPTY=from(null,null,false,false);
     final double rpm,tps,water,voltage,odo,map,ignition,injection,loop;
     final boolean id1Fresh,odoFresh;
@@ -28,6 +30,9 @@ final class MeterValues {
     static float fraction(double value,double max){
         if(!Double.isFinite(value))return 0f;
         return (float)Math.max(0,Math.min(1,value/max));
+    }
+    static boolean inRedline(double rpm){
+        return Double.isFinite(rpm)&&rpm>=RPM_REDLINE;
     }
     static String format(double value,int decimals,boolean grouping){
         if(!Double.isFinite(value))return "—";

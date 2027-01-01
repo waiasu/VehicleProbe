@@ -51,15 +51,10 @@ public final class MeterActivity extends Activity {
         params.layoutInDisplayCutoutMode=WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
         w.setAttributes(params);
         meter=new MeterView(this);
-        meter.setOnApplyWindowInsetsListener((v,insets)->{
-            // Ignore transient bars while immersive; leave room for real physical cutouts.
-            android.graphics.Insets cutout=insets.getInsets(WindowInsets.Type.displayCutout());
-            meter.setPadding(cutout.left,cutout.top,cutout.right,cutout.bottom);
-            return insets;
-        });
+        // The projection layout uses the whole available window, including cutouts.
+        meter.setPadding(0,0,0,0);
         setContentView(meter);
         immersive();
-        meter.requestApplyInsets();
     }
     private void immersive(){
         WindowInsetsController controller=getWindow().getInsetsController();
@@ -75,7 +70,7 @@ public final class MeterActivity extends Activity {
     @Override public void onConfigurationChanged(Configuration config){
         super.onConfigurationChanged(config);
         immersive();
-        if(meter!=null){meter.requestApplyInsets();meter.invalidate();}
+        if(meter!=null)meter.invalidate();
     }
     @Override protected void onStart(){
         super.onStart();

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.11.4
+
+- Optimize meter mode for the XMAX Pillion projection area (430×188, with 50px left and 46px bottom margins on the 480×234 display).
+- Remove cutout padding and simplify the dividers. Align the water temperature, voltage and odometer readings at a nominal 25px; omit the ODO label.
+- Use a pure black background and shift the tachometer group down 5 reference px and rightmost elements left 5 reference px to avoid physical CCU overlays.
+- Display a provisional 8,400 rpm red zone, with red RPM digits and active over-redline fill above the threshold; no threshold label or blinking.
+- Preserve acquisition, monitor conversions, recording and the log viewer. Projection fit and seamless margin blending confirmed on the user's XMAX; redline activation remains unverified on the vehicle.
+
 ## 0.11.3
 
 - Moved the app title and package version to About at the bottom of the main screen. Added a source link and unofficial-project notice.

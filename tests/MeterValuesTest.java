@@ -27,6 +27,11 @@ public class MeterValuesTest {
         close(1,MeterValues.fraction(120,MeterValues.TPS_MAX));
         close(0,MeterValues.fraction(-1,MeterValues.TPS_MAX));
         close(0,MeterValues.fraction(Double.NaN,MeterValues.RPM_MAX));
+        close(0.84,MeterValues.fraction(MeterValues.RPM_REDLINE,MeterValues.RPM_MAX));
+        require(!MeterValues.inRedline(8399),"below redline");
+        require(MeterValues.inRedline(8400),"at redline");
+        require(MeterValues.inRedline(8650),"above redline");
+        require(!MeterValues.inRedline(Double.NaN)&&!MeterValues.inRedline(Double.POSITIVE_INFINITY),"invalid RPM not red");
         MeterValues no1=MeterValues.from(id1,id72,false,true);
         require(Double.isNaN(no1.rpm)&&Double.isNaN(no1.loop)&&!no1.id1Fresh,"ID1 stale");
         close(12345.6,no1.odo);
