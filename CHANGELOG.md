@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.11.4-test2
+
+- Based on the first 430×188 on-vehicle fit check: shift the tachometer group down 5 reference px and rightmost elements left 5 reference px to clear CCU overlay decoration.
+- Use a pure black background to blend with the Pillion margins; retain the nominal text sizes and lower-left layout.
+
 ## 0.11.4-test1
 
 - Test XMAX Pillion projection meter at 430×188 (480×234 less 50px left and 46px bottom).

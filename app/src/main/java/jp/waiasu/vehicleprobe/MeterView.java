@@ -11,7 +11,9 @@ import android.view.View;
 /** Fixed 430x188 XMAX usable-area reference layout, centered and scaled from the actual view bounds. */
 final class MeterView extends View {
     static final float WIDTH=430,HEIGHT=188;
-    private static final int BG=0xff101419,FG=0xfff1f5f9,MUTED=0xffadb9c3,
+    // Physical CCU overlays intrude slightly into the otherwise usable area.
+    private static final float TACH_TOP_SHIFT=5,RIGHT_INSET=5;
+    private static final int BG=0xff000000,FG=0xfff1f5f9,MUTED=0xffadb9c3,
         TRACK=0xff34404a,TPS_TRACK=0xff29463f,TPS=0xff63e4c5,STALE=0xff65717b,
         ALERT=0xffffbe80,DIVIDER=0xff38434c,
         RED_TRACK=0xff96353c,RED_ACTIVE=0xffff525b,RED_LABEL=0xffff7379;
@@ -31,7 +33,7 @@ final class MeterView extends View {
         tach.moveTo(12,54);
         tach.lineTo(62,25);
         tach.quadTo(76,19,99,19);
-        tach.lineTo(418,19);
+        tach.lineTo(418-RIGHT_INSET,19);
         tps.set(tach);tps.offset(0,13);
         tachMeasure=new PathMeasure(tach,false);
         tpsMeasure=new PathMeasure(tps,false);
@@ -50,7 +52,10 @@ final class MeterView extends View {
         c.translate(getPaddingLeft()+(availableW-WIDTH*scale)/2,
                     getPaddingTop()+(availableH-HEIGHT*scale)/2);
         c.scale(scale,scale);
+        int tachSave=c.save();
+        c.translate(0,TACH_TOP_SHIFT);
         drawTach(c);
+        c.restoreToCount(tachSave);
         drawFields(c);
         c.restoreToCount(save);
     }
@@ -93,13 +98,13 @@ final class MeterView extends View {
             float x=position[0],y=position[1],half=tachWidth/2;
             if(i>0&&i<10)line(c,x-nx*half,y-ny*half,x+nx*half,y+ny*half,BG,1.3f);
             float lx=x-nx*13,ly=y-ny*13;
-            lx=Math.max(8,Math.min(420,lx));
+            lx=Math.max(8,Math.min(420-RIGHT_INSET,lx));
             text(c,Integer.toString(i),lx,Math.max(10,ly+3),10,
                  i*1000>=MeterValues.RPM_REDLINE?RED_LABEL:MUTED,false,Paint.Align.CENTER);
         }
-        text(c,"×1000 rpm",418,47,10,MUTED,false,Paint.Align.RIGHT);
+        text(c,"×1000 rpm",418-RIGHT_INSET,47,10,MUTED,false,Paint.Align.RIGHT);
         String tpsText="TPS "+MeterValues.format(readings.tps,1,false)+(Double.isFinite(readings.tps)?"%":"");
-        text(c,tpsText,419,70,15,Double.isFinite(readings.tps)?TPS:STALE,true,Paint.Align.RIGHT);
+        text(c,tpsText,419-RIGHT_INSET,70,15,Double.isFinite(readings.tps)?TPS:STALE,true,Paint.Align.RIGHT);
         combo(c,MeterValues.format(readings.rpm,0,true),"rpm",215,76,40,13,205,
               !Double.isFinite(readings.rpm)?STALE:red?RED_ACTIVE:FG,Paint.Align.CENTER);
         if(!readings.id1Fresh)text(c,"データ待機",8,79,11,STALE,false,Paint.Align.LEFT);
@@ -113,15 +118,15 @@ final class MeterView extends View {
 
         label(c,"吸気管圧",150,99);
         value(c,readings.map,1,false,"kPa",150,126,28,130,Paint.Align.LEFT);
-        label(c,"点火時期",295,99);
-        value(c,readings.ignition,0,false,"°",295,126,28,127,Paint.Align.LEFT);
+        label(c,"点火時期",295-RIGHT_INSET,99);
+        value(c,readings.ignition,0,false,"°",295-RIGHT_INSET,126,28,127,Paint.Align.LEFT);
         label(c,"燃料噴射時間",150,147);
         value(c,readings.injection,1,false,"ms",150,177,28,130,Paint.Align.LEFT);
-        label(c,"燃料制御",295,147);
+        label(c,"燃料制御",295-RIGHT_INSET,147);
         String loop=MeterValues.loopText(readings.loop);
         int color=!Double.isFinite(readings.loop)?STALE:
             readings.loop==2?TPS:(readings.loop==8||readings.loop==16)?ALERT:FG;
-        fitText(c,loop,295,177,28,127,color,true,Paint.Align.LEFT);
+        fitText(c,loop,295-RIGHT_INSET,177,28,127,color,true,Paint.Align.LEFT);
     }
     private void compactValue(Canvas c,String name,double n,int decimals,boolean grouping,String unit,float y){
         final float labelX=8,numberRight=111,unitX=115;
