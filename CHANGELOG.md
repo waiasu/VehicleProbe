@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.11.4-test1
+
+- Test XMAX Pillion projection meter at 430×188 (480×234 less 50px left and 46px bottom).
+- Full-window fixed layout without cutout padding; consistent 25px water/voltage/odometer readings, no ODO label, simplified dividers.
+- Provisional 8,400 rpm red zone with red RPM number and active over-redline segment, no blinking or threshold label.
+- Acquisition, data conversion, recording and log viewer unchanged. On-vehicle verification required.
+
 ## 0.11.3
 
 - Moved the app title and package version to About at the bottom of the main screen. Added a source link and unofficial-project notice.
