@@ -6,6 +6,11 @@ public final class AutoStartPolicyTest {
         if(result!=expected)throw new AssertionError("expected "+expected+" but got "+result);
     }
     public static void main(String[] args){
+        if(!AutoStartPolicy.shouldArm(false,true,false,true))throw new AssertionError("fresh task must arm");
+        if(AutoStartPolicy.shouldArm(true,true,false,true))throw new AssertionError("restored task must not arm");
+        if(AutoStartPolicy.shouldArm(false,false,false,true))throw new AssertionError("non-root must not arm");
+        if(AutoStartPolicy.shouldArm(false,true,true,true))throw new AssertionError("settings shortcut must not arm");
+        if(AutoStartPolicy.shouldArm(false,true,false,false))throw new AssertionError("disabled option must not arm");
         check(true,true,false,false,AutoStartPolicy.Action.START_AND_SHOW_METER);
         check(true,true,true,false,AutoStartPolicy.Action.SHOW_METER);
         check(true,true,true,true,AutoStartPolicy.Action.NONE);

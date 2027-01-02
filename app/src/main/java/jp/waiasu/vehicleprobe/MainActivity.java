@@ -43,7 +43,7 @@ public final class MainActivity extends Activity {
         super.onCreate(state);
         // Only a fresh task root may auto-start. Resume, recreation and the notification
         // settings shortcut must not override the user\u0027s current screen or STOP action.
-        autoLaunchPending=state==null&&isTaskRoot()&&!OPEN_MONITOR.equals(getIntent().getAction())&&getPreferences(MODE_PRIVATE).getBoolean(AUTO_START,false);
+        autoLaunchPending=AutoStartPolicy.shouldArm(state!=null,isTaskRoot(),OPEN_MONITOR.equals(getIntent().getAction()),getPreferences(MODE_PRIVATE).getBoolean(AUTO_START,false));
         buildUI();
     }
     @Override protected void onStart(){
@@ -220,13 +220,13 @@ public final class MainActivity extends Activity {
         return started;
     }
     private void colorButton(Button b,boolean selected){
-        b.setTextColor(selected?0xff112720:FG);UiButtons.color(b,selected?MINT:0xff324652);
+        UiButtons.textColor(b,selected?0xff112720:FG);UiButtons.color(b,selected?MINT:0xff324652);
     }
     private void render(){
         if(start==null)return;
         MonitorService s=service;boolean active=s!=null&&s.isActive();
         start.setText(active?(s.isStopping()?"STOP中…":"STOP"):"START");start.setEnabled(s!=null&&!startPending&&!s.isStopping());
-        start.setTextColor(active?FG:0xff112720);
+        UiButtons.textColor(start,active?FG:0xff112720);
         UiButtons.color(start,active?0xff8a3947:MINT);
         if(s==null){
             status.setText("サービス準備中");detail.setText("");share.setEnabled(false);forget.setEnabled(false);

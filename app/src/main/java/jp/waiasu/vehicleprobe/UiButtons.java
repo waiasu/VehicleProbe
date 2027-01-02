@@ -17,12 +17,16 @@ final class UiButtons {
     static Button make(Context c,String title,Runnable action){
         Button b=new Button(c);
         b.setText(title);b.setAllCaps(false);b.setTextSize(14);b.setMinHeight(dp(c,44));
-        b.setTextColor(FG);b.setBackgroundTintList(null);
+        textColor(b,FG);b.setBackgroundTintList(null);
         GradientDrawable face=new GradientDrawable();
         face.setCornerRadius(dp(c,8));face.setColor(NORMAL);
         b.setBackground(new InsetDrawable(new RippleDrawable(RIPPLE,face,null),dp(c,4),dp(c,3),dp(c,4),dp(c,3)));
         b.setPadding(dp(c,12),dp(c,6),dp(c,12),dp(c,6));
         color(b,NORMAL);b.setOnClickListener(v->action.run());return b;
+    }
+    static void textColor(Button b,int color){
+        if(b.getTextColors().isStateful()&&b.getTextColors().getDefaultColor()==color)return;
+        b.setTextColor(new ColorStateList(STATES,new int[]{0xff83939e,color}));
     }
     static void color(Button b,int color){
         RippleDrawable ripple=(RippleDrawable)((InsetDrawable)b.getBackground()).getDrawable();

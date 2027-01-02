@@ -134,7 +134,7 @@ public final class LogViewerActivity extends Activity {
             if(!selected){Toast.makeText(this,"表示項目を選択してください",Toast.LENGTH_SHORT).show();return;}
             ((android.view.inputmethod.InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(getWindow().getDecorView().getWindowToken(),0);
             showGraph();
-        });display.setTextColor(0xff112720);UiButtons.color(display,MINT);title.addView(display);
+        });UiButtons.textColor(display,0xff112720);UiButtons.color(display,MINT);title.addView(display);
         header.addView(title);
         LinearLayout labels=row();labels.setPadding(dp(4),dp(1),dp(4),0);
         labels.addView(text("表示項目",12,MUTED),new LinearLayout.LayoutParams(0,-2,1.65f));
