@@ -4,7 +4,6 @@ import android.Manifest;
 import android.app.Activity;
 import android.content.*;
 import android.content.pm.PackageManager;
-import android.content.res.ColorStateList;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
@@ -20,9 +19,11 @@ public final class MainActivity extends Activity {
     private static final int BG=0xff101820,SURFACE=0xff1a2732,BORDER=0xff344955,FG=0xffe8f1f4,
         MUTED=0xffa5b8c3,MINT=0xff7ce4c6,WARN=0xffffc48b,STALE=0xff71828e;
     private static final int REQ_BT=23;
+    static final String OPEN_MONITOR="jp.waiasu.vehicleprobe.OPEN_MONITOR_SETTINGS";
+    private static final String AUTO_START="autoStartMeter";
     private final Handler handler=new Handler(Looper.getMainLooper());
     private MonitorService service;
-    private boolean bound,visible,startPending,showConsole;
+    private boolean bound,visible,resumed,startPending,showConsole,autoLaunchPending,autoMeterAfterStart;
     private Button start,forget,share,logToggle;
     private TextView status,detail,selected,signal,stats,last,console;
     private LinearLayout candidates;
@@ -32,19 +33,25 @@ public final class MainActivity extends Activity {
     private final int[] intervals={1000,500,100};
     private String candidateKey="",lastConsole="";
     private final ServiceConnection connection=new ServiceConnection(){
-        @Override public void onServiceConnected(ComponentName n,IBinder b){service=((MonitorService.LocalBinder)b).service();service.setUiVisible(visible);render();}
+        @Override public void onServiceConnected(ComponentName n,IBinder b){service=((MonitorService.LocalBinder)b).service();service.setUiVisible(visible);render();maybeAutoStart();}
         @Override public void onServiceDisconnected(ComponentName n){service=null;render();}
     };
     private final Runnable repaint=new Runnable(){
-        @Override public void run(){if(!visible)return;render();handler.postDelayed(this,100);}
+        @Override public void run(){if(!visible)return;render();maybeAutoStart();handler.postDelayed(this,100);}
     };
     @Override public void onCreate(Bundle state){
-        super.onCreate(state);buildUI();
+        super.onCreate(state);
+        // Only a fresh task root may auto-start. Resume, recreation and the notification
+        // settings shortcut must not override the user\u0027s current screen or STOP action.
+        autoLaunchPending=state==null&&isTaskRoot()&&!OPEN_MONITOR.equals(getIntent().getAction())&&getPreferences(MODE_PRIVATE).getBoolean(AUTO_START,false);
+        buildUI();
     }
     @Override protected void onStart(){
         super.onStart();visible=true;bound=bindService(new Intent(this,MonitorService.class),connection,BIND_AUTO_CREATE);
         handler.post(repaint);
     }
+    @Override protected void onResume(){super.onResume();resumed=true;maybeAutoStart();}
+    @Override protected void onPause(){resumed=false;super.onPause();}
     @Override protected void onStop(){
         visible=false;handler.removeCallbacks(repaint);
         if(service!=null)service.setUiVisible(false);if(bound){unbindService(connection);bound=false;}service=null;super.onStop();
@@ -57,8 +64,7 @@ public final class MainActivity extends Activity {
         GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(radius));if(border!=0)d.setStroke(dp(1),border);return d;
     }
     private Button button(String s,Runnable r){
-        Button b=new Button(this);b.setText(s);b.setAllCaps(false);b.setTextSize(14);b.setMinHeight(dp(44));b.setTextColor(FG);
-        b.setBackgroundTintList(ColorStateList.valueOf(0xff324652));b.setOnClickListener(v->r.run());return b;
+        return UiButtons.make(this,s,r);
     }
     private void addGap(LinearLayout parent,int n){View v=new View(this);parent.addView(v,new LinearLayout.LayoutParams(-1,dp(n)));}
     private void addCard(LinearLayout body,LinearLayout card){
@@ -77,8 +83,21 @@ public final class MainActivity extends Activity {
         LinearLayout header=vertical();header.setPadding(dp(14),dp(9),dp(14),dp(5));
         LinearLayout controls=row();start=button("START",this::toggle);share=button("診断ZIP",this::export);
         controls.addView(start,new LinearLayout.LayoutParams(0,-2,2));controls.addView(share,new LinearLayout.LayoutParams(0,-2,1));header.addView(controls);
-        header.addView(button("LOG VIEWER",()->startActivity(new Intent(this,LogViewerActivity.class))));
-        header.addView(button("METER MODE",()->startActivity(new Intent(this,MeterActivity.class))));
+        LinearLayout autoRow=row();autoRow.setPadding(dp(4),dp(2),dp(4),dp(2));autoRow.setMinimumHeight(dp(44));
+        LinearLayout autoLabels=vertical();autoLabels.addView(text("AUTO START",14,FG));
+        autoLabels.addView(text("起動時に自動接続・メーター表示",12,MUTED));
+        autoRow.addView(autoLabels,new LinearLayout.LayoutParams(0,-2,1));
+        Switch auto=new Switch(this);auto.setContentDescription("AUTO START：起動時に自動接続・メーター表示");
+        auto.setChecked(getPreferences(MODE_PRIVATE).getBoolean(AUTO_START,false));
+        auto.setOnCheckedChangeListener((button,enabled)->{
+            cancelAutoLaunch();getPreferences(MODE_PRIVATE).edit().putBoolean(AUTO_START,enabled).apply();
+        });
+        autoRow.addView(auto,new LinearLayout.LayoutParams(-2,-2));
+        autoRow.setOnClickListener(v->auto.toggle());header.addView(autoRow);
+        LinearLayout displayModes=row();
+        displayModes.addView(button("LOG VIEWER",()->{cancelAutoLaunch();startActivity(new Intent(this,LogViewerActivity.class));}),new LinearLayout.LayoutParams(0,-2,1));
+        displayModes.addView(button("METER MODE",()->{cancelAutoLaunch();openMeter();}),new LinearLayout.LayoutParams(0,-2,1));
+        header.addView(displayModes);
         status=text("サービス準備中",18,MINT);status.setTypeface(null,Typeface.BOLD);header.addView(status);
         detail=text("",12,WARN);header.addView(detail);
         root.addView(header);
@@ -139,7 +158,7 @@ public final class MainActivity extends Activity {
             catch(ActivityNotFoundException e){Toast.makeText(this,"ブラウザを開けません",Toast.LENGTH_SHORT).show();}
         });
         card.addView(source);addGap(card,3);
-        card.addView(text("個人のXMAXとPixel 10aでのみ動作確認した非公式の実験アプリです。ヤマハ発動機、Garmin、Google等のメーカーおよび各社の公式アプリとは関係ありません。動作保証はありません。",12,MUTED));
+        card.addView(text("個人の非公式の実験アプリです。ヤマハ発動機および各社の公式アプリとは関係ありません。",12,MUTED));
         addCard(body,card);
         setContentView(root);root.requestApplyInsets();render();
     }
@@ -153,7 +172,26 @@ public final class MainActivity extends Activity {
         return checkSelfPermission(Manifest.permission.BLUETOOTH_SCAN)==PackageManager.PERMISSION_GRANTED&&
             checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT)==PackageManager.PERMISSION_GRANTED;
     }
+    private void cancelAutoLaunch(){autoLaunchPending=false;autoMeterAfterStart=false;}
+    private void openMeter(){startActivity(new Intent(this,MeterActivity.class));}
+    private void maybeAutoStart(){
+        if(!resumed||service==null||isFinishing()||isDestroyed())return;
+        if(autoMeterAfterStart){
+            if(service.isStopping()){autoMeterAfterStart=false;return;}
+            if(service.isActive()){autoMeterAfterStart=false;openMeter();return;}
+            if(!startPending)autoMeterAfterStart=false;
+            return;
+        }
+        if(!autoLaunchPending)return;
+        autoLaunchPending=false;
+        // Reuse the running service rather than toggling/restarting it.
+        AutoStartPolicy.Action action=AutoStartPolicy.decide(
+                hasBluetoothPermissions(),service.hasRemembered(),service.isActive(),service.isStopping());
+        if(action==AutoStartPolicy.Action.SHOW_METER)openMeter();
+        else if(action==AutoStartPolicy.Action.START_AND_SHOW_METER)autoMeterAfterStart=startMonitor();
+    }
     private void toggle(){
+        cancelAutoLaunch();
         if(service==null||startPending)return;
         if(service.isActive()){service.stopMonitoring();render();return;}
         if(!hasBluetoothPermissions()){
@@ -173,21 +211,23 @@ public final class MainActivity extends Activity {
         if(hasBluetoothPermissions()&&visible&&service!=null&&!service.isActive())startMonitor();
         else if(!hasBluetoothPermissions())Toast.makeText(this,"Bluetooth権限が必要です",Toast.LENGTH_LONG).show();
     }
-    private void startMonitor(){
-        startPending=true;render();
-        try{startForegroundService(new Intent(this,MonitorService.class).setAction(MonitorService.START));}
+    private boolean startMonitor(){
+        startPending=true;render();boolean started=false;
+        try{startForegroundService(new Intent(this,MonitorService.class).setAction(MonitorService.START));started=true;}
         catch(Exception e){Toast.makeText(this,"常駐開始失敗: "+e.getClass().getSimpleName(),Toast.LENGTH_LONG).show();}
-        handler.postDelayed(()->{startPending=false;render();},1200);
+        // Enter the meter only once the service accepts START; otherwise stay on Main.
+        handler.postDelayed(()->{startPending=false;render();maybeAutoStart();},1200);
+        return started;
     }
     private void colorButton(Button b,boolean selected){
-        b.setTextColor(selected?0xff112720:FG);b.setBackgroundTintList(ColorStateList.valueOf(selected?MINT:0xff324652));
+        b.setTextColor(selected?0xff112720:FG);UiButtons.color(b,selected?MINT:0xff324652);
     }
     private void render(){
         if(start==null)return;
         MonitorService s=service;boolean active=s!=null&&s.isActive();
         start.setText(active?(s.isStopping()?"STOP中…":"STOP"):"START");start.setEnabled(s!=null&&!startPending&&!s.isStopping());
         start.setTextColor(active?FG:0xff112720);
-        start.setBackgroundTintList(ColorStateList.valueOf(active?0xff8a3947:MINT));
+        UiButtons.color(start,active?0xff8a3947:MINT);
         if(s==null){
             status.setText("サービス準備中");detail.setText("");share.setEnabled(false);forget.setEnabled(false);
             for(Button b:intervalButtons)b.setEnabled(false);return;

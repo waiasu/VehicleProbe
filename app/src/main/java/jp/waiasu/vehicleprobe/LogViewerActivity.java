@@ -56,8 +56,7 @@ public final class LogViewerActivity extends Activity {
     private LinearLayout row(){LinearLayout l=new LinearLayout(this);l.setOrientation(LinearLayout.HORIZONTAL);l.setGravity(Gravity.CENTER_VERTICAL);return l;}
     private TextView text(String s,float size,int color){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);return t;}
     private Button button(String s,Runnable action){
-        Button b=new Button(this);b.setText(s);b.setAllCaps(false);b.setTextSize(14);b.setMinHeight(dp(44));b.setTextColor(FG);
-        b.setBackgroundTintList(ColorStateList.valueOf(0xff324652));b.setOnClickListener(v->action.run());return b;
+        return UiButtons.make(this,s,action);
     }
     private void root(LinearLayout layout){
         // The graph reserves only real cutouts, even while transient bars are revealed.
@@ -135,7 +134,7 @@ public final class LogViewerActivity extends Activity {
             if(!selected){Toast.makeText(this,"表示項目を選択してください",Toast.LENGTH_SHORT).show();return;}
             ((android.view.inputmethod.InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(getWindow().getDecorView().getWindowToken(),0);
             showGraph();
-        });display.setTextColor(0xff112720);display.setBackgroundTintList(ColorStateList.valueOf(MINT));title.addView(display);
+        });display.setTextColor(0xff112720);UiButtons.color(display,MINT);title.addView(display);
         header.addView(title);
         LinearLayout labels=row();labels.setPadding(dp(4),dp(1),dp(4),0);
         labels.addView(text("表示項目",12,MUTED),new LinearLayout.LayoutParams(0,-2,1.65f));

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.11.5
+
+- Add optional AUTO START (off by default): on a fresh task, start monitoring the remembered vehicle if needed and open meter mode. Restore existing tasks without automatic navigation or restarting monitoring. Keep the main screen available for initial setup and the notification shortcut.
+- Darken the unfilled redline track to #5A2024 without changing the active red.
+- Place LOG VIEWER and METER MODE on one row; use matching rounded action buttons on the main and log-viewer settings screens. Shorten the About notice.
+
 ## 0.11.4
 
 - Optimize meter mode for the XMAX Pillion projection area (430×188, with 50px left and 46px bottom margins on the 480×234 display).

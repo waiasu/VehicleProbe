@@ -16,7 +16,7 @@ final class MeterView extends View {
     private static final int BG=0xff000000,FG=0xfff1f5f9,MUTED=0xffadb9c3,
         TRACK=0xff34404a,TPS_TRACK=0xff29463f,TPS=0xff63e4c5,STALE=0xff65717b,
         ALERT=0xffffbe80,DIVIDER=0xff38434c,
-        RED_TRACK=0xff96353c,RED_ACTIVE=0xffff525b,RED_LABEL=0xffff7379;
+        RED_TRACK=0xff5a2024,RED_ACTIVE=0xffff525b,RED_LABEL=0xffff7379;
     private static final Typeface REGULAR=Typeface.create("sans-serif",Typeface.NORMAL);
     private static final Typeface BOLD=Typeface.create("sans-serif",Typeface.BOLD);
     private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);

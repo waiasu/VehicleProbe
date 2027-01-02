@@ -14,6 +14,6 @@ if [[ -n "${ECJ_JAR:-}" ]]; then
 else
     javac --release 8 -encoding UTF-8 -d build/test-classes "${sources[@]}" tests/*.java
 fi
-for t in AuthFlowTest DiscoveryTest LiveFlowTest MonitorFlowTest SegmentRingTest TelemetryLogTest LogViewportTest MeterValuesTest; do
+for t in AuthFlowTest DiscoveryTest LiveFlowTest MonitorFlowTest SegmentRingTest TelemetryLogTest LogViewportTest MeterValuesTest AutoStartPolicyTest; do
     java -cp build/test-classes "jp.waiasu.vehicleprobe.$t"
 done

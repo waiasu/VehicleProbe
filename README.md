@@ -6,7 +6,7 @@ An experimental Android vehicle-data monitor built for my own Yamaha XMAX (LinkC
 
 - Connects to the vehicle's CCU over Bluetooth using a vehicle already paired in Android. No separate OBD adapter or Y-Connect installation is required for monitoring.
 - Live display of 19 fields, including engine speed, vehicle speed, throttle position, water temperature, battery voltage, manifold pressure, fuel-system status and odometer.
-- Background monitoring and automatic reconnection to the remembered vehicle after a loss of connection. Start manually; the ongoing notification includes a STOP action.
+- Background monitoring and automatic reconnection to the remembered vehicle after a loss of connection. Start manually or enable AUTO START for automatic connection and meter mode on fresh task launches; the ongoing notification includes a STOP action.
 - Selectable collection intervals: 1000, 500 or 100 ms.
 - Local rolling vehicle log (128 MiB) and landscape graph viewer, with pinch zoom, panning and a sample cursor. The default view covers the latest 10 minutes.
 - Full-screen landscape meter mode with a 480 × 234 reference layout, suitable for display projection using a separate compatible app such as [Pillion](https://github.com/waiasu/pillion). VehicleProbe itself does not implement projection.
@@ -18,7 +18,7 @@ The app does not change ECU settings or control the vehicle. It does send ordina
 
 1. While parked, pair your own vehicle in Android's Bluetooth settings.
 2. Open VehicleProbe, grant the requested Bluetooth and notification permissions, and press **START**. Choose the vehicle if prompted.
-3. Adjust the collection interval, open **LOG VIEWER** or **METER MODE** as desired.
+3. Adjust the collection interval, open **LOG VIEWER** or **METER MODE** as desired. After the vehicle is selected, enable **AUTO START** to enter meter mode and start monitoring (or reuse the running service) on the next fresh task launch. Existing tasks and their screens are left alone.
 4. Press **STOP** in the app or its notification when finished.
 
 No compatibility claim is made for any other vehicle or Android device. For safety, test while parked. Never interact with the app while riding; do not rely on it for vehicle safety or maintenance decisions. Some values, including injection time, ISC opening and fuel-trim conversions, are experimental estimates, not independently verified diagnostic measurements.
@@ -57,7 +57,7 @@ The software is provided as-is, without warranty. Use only with a vehicle you ow
 自分の **Yamaha XMAX（LinkCard42 CCU）と Pixel 10a** のために作った実験用の車両データ表示アプリです。動作確認はこの組み合わせのみで、他車種・他端末での動作は未確認です。
 
 - 19項目のリアルタイム表示、取得周期の切替（1000 / 500 / 100 ms）
-- バックグラウンド取得と記憶した車両への自動再接続
+- バックグラウンド取得と記憶した車両への自動再接続、任意のAUTO START（新規タスク起動時の自動接続・メーター表示）
 - 最大128 MiBの車両ログと横画面グラフ（ピンチズーム、スクロール、サンプル確認）
 - 480×234基準の全画面メーターモード（投影はPillion等の別アプリ）
 - 診断ログのZIP出力（最大16 MiBのローリングログ）

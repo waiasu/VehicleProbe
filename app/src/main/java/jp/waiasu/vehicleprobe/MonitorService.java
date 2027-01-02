@@ -126,7 +126,7 @@ public final class MonitorService extends Service {
     private Notification notification(String text){
         NotificationManager nm=getSystemService(NotificationManager.class);
         if(nm!=null)nm.createNotificationChannel(new NotificationChannel(CHANNEL,"車両データ取得",NotificationManager.IMPORTANCE_LOW));
-        PendingIntent open=PendingIntent.getActivity(this,0,new Intent(this,MainActivity.class),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
+        PendingIntent open=PendingIntent.getActivity(this,0,new Intent(this,MainActivity.class).setAction(MainActivity.OPEN_MONITOR),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
         PendingIntent stop=PendingIntent.getService(this,1,new Intent(this,MonitorService.class).setAction(STOP),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
         return new Notification.Builder(this,CHANNEL).setSmallIcon(android.R.drawable.stat_sys_data_bluetooth)
             .setContentTitle("Vehicle Probe").setContentText(text).setContentIntent(open)
