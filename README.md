@@ -9,7 +9,7 @@ An experimental Android vehicle-data monitor built for my own Yamaha XMAX (LinkC
 - Background monitoring and automatic reconnection to the remembered vehicle after a loss of connection. Start manually or enable AUTO START for automatic connection and meter mode on fresh task launches; the ongoing notification includes a STOP action.
 - Selectable collection intervals: 1000, 500 or 100 ms.
 - Local rolling vehicle log (128 MiB) and landscape graph viewer, with pinch zoom, panning and a sample cursor. The default view covers the latest 10 minutes.
-- Full-screen landscape meter mode with a 480 × 234 reference layout, suitable for display projection using a separate compatible app such as [Pillion](https://github.com/waiasu/pillion). VehicleProbe itself does not implement projection.
+- Full-screen landscape meter mode with a 480 × 234 reference layout, suitable for display projection using a separate compatible app such as [Pillion](https://github.com/waiasu/pillion). VehicleProbe itself does not implement projection. The right-hand details rotate through three data pages and an acceleration stopwatch with six speed splits and the five latest completed runs. Use the stopwatch only in a safe, controlled environment; results are estimates based on telemetry receipt times.
 - Separate rolling diagnostic logs (16 MiB) and manual ZIP export.
 
 The app does not change ECU settings or control the vehicle. It does send ordinary connection, authentication, notification, telemetry request and acknowledgement messages to communicate with the CCU. There is no direct Internet access or Yamaha cloud service integration.

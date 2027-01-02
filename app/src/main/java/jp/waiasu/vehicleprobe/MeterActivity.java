@@ -50,7 +50,10 @@ public final class MeterActivity extends Activity {
         WindowManager.LayoutParams params=w.getAttributes();
         params.layoutInDisplayCutoutMode=WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
         w.setAttributes(params);
-        meter=new MeterView(this);
+        meter=new MeterView(this,()->{
+            if(service!=null&&service.armAcceleration())refresh();
+        });
+        if(state!=null)meter.setPage(state.getInt("meterPage",0));
         // The projection layout uses the whole available window, including cutouts.
         meter.setPadding(0,0,0,0);
         setContentView(meter);
@@ -66,6 +69,10 @@ public final class MeterActivity extends Activity {
     @Override public void onWindowFocusChanged(boolean focus){
         super.onWindowFocusChanged(focus);
         if(focus)immersive();
+    }
+    @Override protected void onSaveInstanceState(Bundle state){
+        if(meter!=null)state.putInt("meterPage",meter.page());
+        super.onSaveInstanceState(state);
     }
     @Override public void onConfigurationChanged(Configuration config){
         super.onConfigurationChanged(config);
@@ -89,6 +96,7 @@ public final class MeterActivity extends Activity {
         super.onStop();
     }
     private void refresh(){
-        if(meter!=null)meter.update(service==null?MeterValues.EMPTY:service.meterValues());
+        if(meter!=null)meter.update(service==null?MeterValues.EMPTY:service.meterValues(),
+                service==null?AccelerationRuns.Snapshot.EMPTY:service.accelerationSnapshot(),service!=null&&service.canArmAcceleration());
     }
 }

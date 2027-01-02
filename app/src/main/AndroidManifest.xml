@@ -1,4 +1,4 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="jp.waiasu.vehicleprobe" android:versionCode="21" android:versionName="0.11.5">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="jp.waiasu.vehicleprobe" android:versionCode="22" android:versionName="0.11.6">
     <uses-sdk android:minSdkVersion="31" android:targetSdkVersion="36"/>
     <uses-feature android:name="android.hardware.bluetooth_le" android:required="true"/>
     <uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation"/>

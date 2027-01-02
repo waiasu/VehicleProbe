@@ -5,8 +5,10 @@ import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.PathMeasure;
+import android.graphics.RectF;
 import android.graphics.Typeface;
 import android.view.View;
+import android.view.MotionEvent;
 
 /** Fixed 430x188 XMAX usable-area reference layout, centered and scaled from the actual view bounds. */
 final class MeterView extends View {
@@ -24,11 +26,19 @@ final class MeterView extends View {
     private final PathMeasure tachMeasure,tpsMeasure;
     private final float[] position=new float[2],tangent=new float[2];
     private MeterValues readings=MeterValues.EMPTY;
+    private AccelerationRuns.Snapshot acceleration=AccelerationRuns.Snapshot.EMPTY;
+    private final Runnable armAcceleration;
+    private static final int PAGES=4,ACCEL_PAGE=3,NEXT=1,START=2;
+    private static final float RIGHT_X=295-RIGHT_INSET,RIGHT_VALUE_WIDTH=89;
+    private final RectF nextButton=new RectF(386,162,413,181),startButton=new RectF(377,89,413,106);
+    private boolean canStart;
+    private int page,pressed;
 
-    MeterView(Context context){
+    MeterView(Context context,Runnable armAcceleration){
         super(context);
+        this.armAcceleration=armAcceleration;
         setBackgroundColor(BG);
-        setContentDescription("メーターモード：エンジン回転数、スロットル開度、水温、電圧、総走行距離、吸気管圧、点火時期、燃料噴射時間、燃料システム状態");
+        setContentDescription("メーターモード：回転数、スロットル、水温、電圧、総走行距離、詳細データ、加速計測");
         // A rising left section becomes a straight high-RPM strip, unlike a circular dial.
         tach.moveTo(12,54);
         tach.lineTo(62,25);
@@ -38,9 +48,41 @@ final class MeterView extends View {
         tachMeasure=new PathMeasure(tach,false);
         tpsMeasure=new PathMeasure(tps,false);
     }
-    void update(MeterValues next){
-        if(!readings.same(next)){readings=next;invalidate();}
+    void update(MeterValues next,AccelerationRuns.Snapshot data,boolean canStart){
+        boolean changed=!readings.same(next)||(page==ACCEL_PAGE&&(!acceleration.same(data)||this.canStart!=canStart));
+        readings=next;acceleration=data;this.canStart=canStart;
+        if(changed)invalidate();
     }
+    int page(){return page;}
+    void setPage(int page){this.page=Math.max(0,Math.min(PAGES-1,page));pressed=0;invalidate();}
+    private int hit(float x,float y){
+        float w=getWidth()-getPaddingLeft()-getPaddingRight(),h=getHeight()-getPaddingTop()-getPaddingBottom();
+        if(w<=0||h<=0)return 0;
+        float scale=Math.min(w/WIDTH,h/HEIGHT);
+        x=(x-getPaddingLeft()-(w-WIDTH*scale)/2)/scale;
+        y=(y-getPaddingTop()-(h-HEIGHT*scale)/2)/scale;
+        if(x>=379&&x<=420&&y>=155&&y<=188)return NEXT;
+        if(page==ACCEL_PAGE&&canStart&&x>=372&&x<=420&&y>=84&&y<=111)return START;
+        return 0;
+    }
+    @Override public boolean onTouchEvent(MotionEvent event){
+        switch(event.getActionMasked()){
+            case MotionEvent.ACTION_DOWN:
+                pressed=hit(event.getX(),event.getY());if(pressed==0)return false;invalidate();return true;
+            case MotionEvent.ACTION_MOVE:return pressed!=0;
+            case MotionEvent.ACTION_UP:
+                int action=pressed;pressed=0;invalidate();
+                if(action!=0&&action==hit(event.getX(),event.getY())){
+                    performClick();
+                    if(action==NEXT)setPage((page+1)%PAGES);
+                    else if(action==START)armAcceleration.run();
+                }
+                return action!=0;
+            case MotionEvent.ACTION_CANCEL:pressed=0;invalidate();return true;
+            default:return pressed!=0;
+        }
+    }
+    @Override public boolean performClick(){super.performClick();return true;}
     @Override protected void onDraw(Canvas c){
         super.onDraw(c);
         c.drawColor(BG);
@@ -116,17 +158,76 @@ final class MeterView extends View {
         compactValue(c,"電圧",readings.voltage,2,false,"V",144);
         compactValue(c,"",readings.odo,1,true,"km",179);
 
-        label(c,"吸気管圧",150,99);
-        value(c,readings.map,1,false,"kPa",150,126,28,130,Paint.Align.LEFT);
-        label(c,"点火時期",295-RIGHT_INSET,99);
-        value(c,readings.ignition,0,false,"°",295-RIGHT_INSET,126,28,127,Paint.Align.LEFT);
-        label(c,"燃料噴射時間",150,147);
-        value(c,readings.injection,1,false,"ms",150,177,28,130,Paint.Align.LEFT);
-        label(c,"燃料制御",295-RIGHT_INSET,147);
-        String loop=MeterValues.loopText(readings.loop);
-        int color=!Double.isFinite(readings.loop)?STALE:
-            readings.loop==2?TPS:(readings.loop==8||readings.loop==16)?ALERT:FG;
-        fitText(c,loop,295-RIGHT_INSET,177,28,127,color,true,Paint.Align.LEFT);
+        switch(page){
+            case 1:
+                field(c,"ISC開度",readings.isc,1,"%",150,99,126,130,false);
+                field(c,"TPS電圧",readings.tpsVoltage,3,"V",RIGHT_X,99,126,127,false);
+                field(c,"大気圧",readings.barometric,1,"kPa",150,147,177,130,false);
+                field(c,"エンジン負荷",readings.load,1,"%",RIGHT_X,147,177,RIGHT_VALUE_WIDTH,false);
+                break;
+            case 2:
+                field(c,"STFT",readings.stft,2,"%",150,99,126,130,true);
+                field(c,"O2センサー電圧",readings.oxygenVoltage,3,"V",RIGHT_X,99,126,127,false);
+                field(c,"LTFT",readings.ltft,2,"%",150,147,177,130,true);
+                field(c,"総合燃料補正率",readings.fuelTrim,2,"%",RIGHT_X,147,177,RIGHT_VALUE_WIDTH,true);
+                break;
+            case ACCEL_PAGE:
+                drawAcceleration(c);
+                break;
+            default:
+                field(c,"吸気管圧",readings.map,1,"kPa",150,99,126,130,false);
+                field(c,"点火時期",readings.ignition,0,"°",RIGHT_X,99,126,127,false);
+                field(c,"燃料噴射時間",readings.injection,1,"ms",150,147,177,130,false);
+                label(c,"燃料制御",RIGHT_X,147);
+                String loop=MeterValues.loopText(readings.loop);
+                int color=!Double.isFinite(readings.loop)?STALE:
+                    readings.loop==2?TPS:(readings.loop==8||readings.loop==16)?ALERT:FG;
+                fitText(c,loop,RIGHT_X,177,28,RIGHT_VALUE_WIDTH,color,true,Paint.Align.LEFT);
+        }
+        drawButton(c,nextButton,true,pressed==NEXT);
+        line(c,397,167,402,171.5f,FG,1.6f);
+        line(c,402,171.5f,397,176,FG,1.6f);
+    }
+    private void field(Canvas c,String name,double n,int decimals,String unit,float x,float labelY,float numberY,float width,boolean signed){
+        label(c,name,x,labelY);
+        if(signed)combo(c,MeterValues.signed(n),unit,x,numberY,28,12,width,
+                Double.isFinite(n)?FG:STALE,Paint.Align.LEFT);
+        else value(c,n,decimals,false,unit,x,numberY,28,width,Paint.Align.LEFT);
+    }
+    private void drawButton(Canvas c,RectF bounds,boolean enabled,boolean down){
+        paint.setStyle(Paint.Style.FILL);paint.setColor(down?0xff45616a:enabled?0xff29373f:0xff151e24);
+        c.drawRoundRect(bounds,3,3,paint);
+        paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(0.7f);paint.setColor(enabled?0xff52636d:0xff2b363f);
+        c.drawRoundRect(bounds,3,3,paint);paint.setStyle(Paint.Style.FILL);
+    }
+    private void drawAcceleration(Canvas c){
+        combo(c,AccelerationRuns.seconds(acceleration.elapsed),"s",150,104,22,10,92,FG,Paint.Align.LEFT);
+        String status;int stateColor=MUTED;
+        switch(acceleration.state){
+            case WAIT_ZERO:status="車速0待ち";stateColor=TPS;break;
+            case ARMED:status="発進待ち";stateColor=TPS;break;
+            case RUNNING:status="計測中";stateColor=TPS;break;
+            case COMPLETE:status="計測終了";break;
+            case INTERRUPTED:status="計測中断";stateColor=ALERT;break;
+            default:status=canStart?"計測待ち":"データ待ち";
+        }
+        text(c,status,246,102,9,stateColor,false,Paint.Align.LEFT);
+        drawButton(c,startButton,canStart,pressed==START);
+        text(c,"START",395,100.5f,8.5f,canStart?FG:STALE,true,Paint.Align.CENTER);
+        final float speedRight=177;
+        final float[] right={214,251,288,325,362};
+        text(c,"km/h",speedRight,117,9,MUTED,false,Paint.Align.RIGHT);
+        for(int col=0;col<AccelerationRuns.HISTORY;col++){
+            AccelerationRuns.Run run=acceleration.run(col);
+            if(run!=null)text(c,AccelerationRuns.runLabel(run.number),right[col],117,9,col==0?TPS:MUTED,col==0,Paint.Align.RIGHT);
+            for(int row=0;row<AccelerationRuns.TARGETS.length;row++){
+                float y=128+row*10.5f;
+                if(col==0)text(c,Integer.toString(AccelerationRuns.TARGETS[row]),speedRight,y,10.5f,MUTED,false,Paint.Align.RIGHT);
+                long t=run==null?-1:run.split(row);
+                if(col==0||run!=null)fitText(c,AccelerationRuns.seconds(t),right[col],y,10.5f,35,
+                        t<0?STALE:col==0?FG:MUTED,col==0,Paint.Align.RIGHT);
+            }
+        }
     }
     private void compactValue(Canvas c,String name,double n,int decimals,boolean grouping,String unit,float y){
         final float labelX=8,numberRight=111,unitX=115;

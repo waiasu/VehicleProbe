@@ -9,6 +9,7 @@ final class MeterValues {
     static final double RPM_REDLINE=8400.0;
     static final MeterValues EMPTY=from(null,null,false,false);
     final double rpm,tps,water,voltage,odo,map,ignition,injection,loop;
+    final double isc,tpsVoltage,barometric,load,stft,oxygenVoltage,ltft,fuelTrim;
     final boolean id1Fresh,odoFresh;
 
     static MeterValues from(byte[] id1,byte[] id72,boolean id1Fresh,boolean odoFresh){
@@ -26,6 +27,14 @@ final class MeterValues {
         ignition=MonitorValues.numeric(3,id1,id72);
         injection=MonitorValues.numeric(2,id1,id72);
         loop=MonitorValues.numeric(14,id1,id72);
+        isc=MonitorValues.numeric(4,id1,id72);
+        tpsVoltage=MonitorValues.numeric(6,id1,id72);
+        barometric=MonitorValues.numeric(12,id1,id72);
+        load=MonitorValues.numeric(15,id1,id72);
+        stft=MonitorValues.numeric(16,id1,id72);
+        oxygenVoltage=MonitorValues.numeric(8,id1,id72);
+        ltft=MonitorValues.numeric(17,id1,id72);
+        fuelTrim=MonitorValues.numeric(13,id1,id72);
     }
     static float fraction(double value,double max){
         if(!Double.isFinite(value))return 0f;
@@ -38,6 +47,7 @@ final class MeterValues {
         if(!Double.isFinite(value))return "—";
         return String.format(Locale.US,"%"+(grouping?",":"")+"."+decimals+"f",value);
     }
+    static String signed(double value){return Double.isFinite(value)?String.format(Locale.US,"%+.2f",value):"—";}
     static String loopText(double value){
         if(!Double.isFinite(value))return "—";
         switch((int)value){
@@ -53,7 +63,9 @@ final class MeterValues {
     boolean same(MeterValues v){
         return id1Fresh==v.id1Fresh&&odoFresh==v.odoFresh
             &&eq(rpm,v.rpm)&&eq(tps,v.tps)&&eq(water,v.water)&&eq(voltage,v.voltage)
-            &&eq(odo,v.odo)&&eq(map,v.map)&&eq(ignition,v.ignition)&&eq(injection,v.injection)&&eq(loop,v.loop);
+            &&eq(odo,v.odo)&&eq(map,v.map)&&eq(ignition,v.ignition)&&eq(injection,v.injection)&&eq(loop,v.loop)
+            &&eq(isc,v.isc)&&eq(tpsVoltage,v.tpsVoltage)&&eq(barometric,v.barometric)&&eq(load,v.load)
+            &&eq(stft,v.stft)&&eq(oxygenVoltage,v.oxygenVoltage)&&eq(ltft,v.ltft)&&eq(fuelTrim,v.fuelTrim);
     }
     private static boolean eq(double a,double b){return Double.compare(a,b)==0;}
 }

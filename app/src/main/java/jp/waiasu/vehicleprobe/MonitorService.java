@@ -52,6 +52,8 @@ public final class MonitorService extends Service {
     private String state="停止中",detail="";
     private SessionLog journal;
     private TelemetryRecorder telemetry;
+    private AccelerationRuns acceleration;
+    private static final String ACCEL_RUNS="acceleration-runs-v1";
     private boolean logBoundary=true;
     private final SimpleDateFormat dateClock=new SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS Z",Locale.US);
     private final SimpleDateFormat clock=new SimpleDateFormat("HH:mm:ss.SSS",Locale.US);
@@ -99,6 +101,7 @@ public final class MonitorService extends Service {
         BluetoothManager manager=(BluetoothManager)getSystemService(BLUETOOTH_SERVICE);
         adapter=manager==null?null:manager.getAdapter();
         interval=validateInterval(prefs().getInt(INTERVAL,1000));
+        acceleration=new AccelerationRuns(prefs().getString(ACCEL_RUNS,""));
         rememberedAddress=prefs().getString(ADDRESS,"");rememberedName=prefs().getString(NAME,"");
         stats.reset(interval);
         IntentFilter f=new IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED);f.addAction(BluetoothDevice.ACTION_BOND_STATE_CHANGED);
@@ -149,6 +152,7 @@ public final class MonitorService extends Service {
     };
     private void advance(){
         long t=now();
+        acceleration.checkGap(t,interval);
         if(discovery!=null)discovery.tick();
         if(stopping){
             if(discovery==null||!discovery.liveActive()||t>=stopDeadline)finishStop();
@@ -170,7 +174,7 @@ public final class MonitorService extends Service {
             startStream(t);return;
         }
         if(discovery.liveCanStop()&&discovery.liveInterval()!=interval){
-            changingInterval=true;state="取得周期変更中";log("INTERVAL","stop previous "+discovery.liveInterval()+" ms -> "+interval+" ms");discovery.stopLive();return;
+            acceleration.interrupt();changingInterval=true;state="取得周期変更中";log("INTERVAL","stop previous "+discovery.liveInterval()+" ms -> "+interval+" ms");discovery.stopLive();return;
         }
         if(discovery.liveCanStop()){
             if(streamStarted>0&&t-Math.max(streamStarted,streamId1At)>6500){failConnection("ID 1 応答なし");return;}
@@ -191,7 +195,13 @@ public final class MonitorService extends Service {
         if(id==1){
             if(raw.length!=33){log("ERROR","unexpected ID1 len="+raw.length);return;}
             lastId1=raw;lastId1At=t;
-            if(requested&&!changingInterval){streamId1At=t;stats.add(t,raw);failedAttempts=0;state="データ受信中";}
+            if(requested&&!changingInterval){
+                streamId1At=t;stats.add(t,raw);failedAttempts=0;state="データ受信中";
+                // This is an ID1 receipt, not a display frame or a periodic UI sample.
+                if(acceleration.busy()&&acceleration.sample(t,MonitorValues.numeric(1,raw,null),interval)){
+                    prefs().edit().putString(ACCEL_RUNS,acceleration.encode()).apply();
+                }
+            }
         }else if(id==72){
             if(raw.length!=4){log("ERROR","unexpected ID72 len="+raw.length);return;}
             lastId72=raw;lastId72At=t;if(requested&&!changingInterval)streamId72At=t;
@@ -200,7 +210,7 @@ public final class MonitorService extends Service {
     void stopMonitoring(){
         if(stopping)return;
         if(!requested){releaseForeground();stopSelf();return;}
-        requested=false;choosing=false;stopping=true;state="停止処理中";detail="";stopDeadline=now()+5500;
+        acceleration.interrupt();requested=false;choosing=false;stopping=true;state="停止処理中";detail="";stopDeadline=now()+5500;
         log("MONITOR","STOP "+stats.summary());stopScan("STOP");
         if(discovery!=null&&discovery.liveCanStop())discovery.stopLive();
         else finishStop();
@@ -218,7 +228,7 @@ public final class MonitorService extends Service {
     }
     private void disconnectResources(String why){
         if(tearingDown)return;
-        tearingDown=true;bootstrapScan=false;stopScan(why);
+        acceleration.interrupt();tearingDown=true;bootstrapScan=false;stopScan(why);
         closeGattResources(why);closeSppResources(why);
         streamAttempted=false;changingInterval=false;streamStarted=0;streamId1At=streamId72At=-1;
         tearingDown=false;
@@ -259,6 +269,13 @@ public final class MonitorService extends Service {
     String value(int index){return MonitorValues.value(index,lastId1,lastId72);}
     // Meter uses only current-stream data; ID 1 and ID 72 validity are independent.
     MeterValues meterValues(){return MeterValues.from(lastId1,lastId72,fresh(0),fresh(MonitorValues.ODO));}
+    boolean canArmAcceleration(){
+        return !acceleration.busy()&&fresh(1)&&now()-lastId1At<=AccelerationRuns.maxGap(interval)&&AccelerationRuns.validSpeed(MonitorValues.numeric(1,lastId1,null));
+    }
+    boolean armAcceleration(){
+        return canArmAcceleration()&&acceleration.arm(MonitorValues.numeric(1,lastId1,null),lastId1At);
+    }
+    AccelerationRuns.Snapshot accelerationSnapshot(){return acceleration.snapshot(now());}
     String lastAge(){return lastId1At<0?"未取得":"最終取得 "+Math.max(0,(now()-lastId1At)/1000)+" 秒前"+(lastId72At<0?" / 距離未取得":fresh(MonitorValues.ODO)?"":" / 距離未更新");}
     List<Device> candidates(){
         List<Device> list=new ArrayList<>();for(Device d:devices.values())if(d.seen&&d.matches())list.add(d);

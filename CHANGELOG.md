@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.11.6
+
+- Add three detail pages and a fourth acceleration page to meter mode, leaving the tachometer, TPS, water temperature, voltage and odometer fixed.
+- Measure 20–120 km/h splits from monotonic ID1 receipt times after START and a zero-speed sample; end on two consecutive samples below peak speed. Incomplete runs are discarded on loss of valid data or a stream interruption.
+- Retain the five latest completed runs, elapsed time, split times and 01–99 run numbers across restarts; no additional history files or changes to the existing vehicle data logger.
+
 ## 0.11.5
 
 - Add optional AUTO START (off by default): on a fresh task, start monitoring the remembered vehicle if needed and open meter mode. Restore existing tasks without automatic navigation or restarting monitoring. Keep the main screen available for initial setup and the notification shortcut.
